@@ -3,7 +3,7 @@
 var CFG = {
   APP_NAME: '169-E Rent',
   SCHEMA_VER: 2,
-  INTO: ['Sehrish HBL', 'Irfan ABL', 'Cash (with receipt)'],
+  INTO: ['Sehrish HBL', 'Irfan ABL', 'Irfan MCB', 'Cash (with receipt)'],
   BY: ['Tenant', 'Family', 'Other'],
   LOG_KINDS: [
     { k: 'message', label: 'Message sent' },
@@ -416,4 +416,4 @@ function contactCounts_(D, from, to) {
   return C;
 }
 
-var NEED_SCRIPT = '2.13';
+var NEED_SCRIPT = '2.16';
