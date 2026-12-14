@@ -79,13 +79,14 @@ function askClaude() {
   window.open('https://claude.ai/new?q=' + encodeURIComponent(b), '_blank', 'noopener');
 }
 // Drafts not yet sent (the Sheet says new, and not sent or dismissed on this phone).
-function readyDrafts(v) { return (v.D.drafts || []).filter(function (d) { return d.status !== 'used' && !(T.S.draftsDone || {})[d.draft_id]; }); }
+function draftState(d) { var x = (T.S.draftsDone || {})[d.draft_id]; return x === 'dismissed' || x === 'archived' ? x : x === 'used' && d.status === 'new' ? 'used' : d.status; }
+function readyDrafts(v) { return (v.D.drafts || []).filter(function (d) { return draftState(d) === 'new'; }); }
+function archivedDrafts(v) { return (v.D.drafts || []).filter(function (d) { return draftState(d) === 'archived'; }); }
 // The step a draft was written for (1 to 6), or 0.
 function draftStep(d) { var m = /^\s*Approach\s*([1-6])/i.exec(d.approach || ''); return m ? +m[1] : 0; }
 // Claude's latest draft for this step (sent or not), so it stays on screen after it is sent and after a restart, until a newer one arrives.
 function claudeFor(v, stage) {
-  var done = T.S.draftsDone || {};
-  return (v.D.drafts || []).filter(function (d) { return done[d.draft_id] !== 'dismissed' && (draftStep(d) === stage || !draftStep(d)); })
+  return (v.D.drafts || []).filter(function (d) { var st = draftState(d); return (st === 'new' || st === 'used') && (draftStep(d) === stage || !draftStep(d)); })
     .sort(function (a, b) { return String(a.made_at) < String(b.made_at) ? 1 : -1; })[0] || null;
 }
 function draftCard(v) {
@@ -106,12 +107,24 @@ function draftCard(v) {
               n ? 'Approach ' + n + ' (' + NUDGES[n - 1].name + ') sent on WhatsApp (Claude draft).' : 'Claude draft' + (d.approach ? ' (' + d.approach + ')' : '') + ' sent on WhatsApp.');
             T.S.pendingSent.draft = d.draft_id; saveState();
           } }, svg('wa'), el('span', { text: 'Send' })),
-          btn('', 'x', 'Dismiss', function () { draftDone(d.draft_id, 'dismissed'); }, 'draftdismiss')));
+          btn('', 'trash', 'Delete', function () { if (confirm('Delete this unsent draft?')) draftDone(d.draft_id, 'dismissed'); }, 'draftdismiss')));
     }),
+    (function () {
+      var A = archivedDrafts(v);
+      if (!A.length) return null;
+      return el('div', null,
+        el('button', { class: 'fold', type: 'button', id: 'archfold', onclick: function () { T.showArch = !T.showArch; render(); } }, T.showArch ? 'Hide archived drafts' : 'Archived drafts (' + A.length + ')'),
+        T.showArch ? el('div', { id: 'archlist' }, A.map(function (d) {
+          var ur = /[\u0600-\u06FF]/.test(d.text);
+          return el('div', { class: 'card', 'data-arch': d.draft_id },
+            el('div', { class: 'row' }, el('b', { text: d.approach || 'Draft from Claude' }), el('span', { class: 'sm', text: 'sent ' + String(d.used_at || d.made_at).slice(0, 10) })),
+            el('div', { class: 'msg' + (ur ? ' ur' : ''), lang: ur ? 'ur' : null }, String(d.text).split('\n').map(function (l) { return el('div', { dir: 'auto', class: l ? '' : 'gap', text: l }); })));
+        })) : null);
+    })(),
     btn('wide', 'msg', 'Ask Claude for a draft', askClaude, 'askclaude'),
     el('p', { class: 'hint', text: 'Opens Claude with a brief of the balance, his replies, the reasons he gave and the next step of the ladder. Claude writes the message into your Sheet; it appears at the top of this screen after the next sync, and Send logs it as that step.' }));
 }
 function draftDone(id, status) {
   T.S.draftsDone = T.S.draftsDone || {}; T.S.draftsDone[id] = status;
-  return queue({ op: 'draftdone', req_id: uuid(), id: id, status: status }).then(function () { render(); sync(true); });
+  return queue({ op: 'draftdone', req_id: uuid(), id: id, status: status }).then(function () { if (status !== 'used') toast(status === 'archived' ? 'Archived.' : 'Deleted.'); render(); sync(true); });
 }

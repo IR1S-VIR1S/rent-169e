@@ -151,7 +151,10 @@ SCREENS.nudge = function () {
     CD ? el('div', { class: 'chips', id: 'chips-src' },
       el('button', { type: 'button', 'data-v': 'claude', class: useC ? 'on' : '', onclick: function () { N.src = 'claude'; render(); } }, "Claude's draft"),
       el('button', { type: 'button', 'data-v': 'app', class: useC ? '' : 'on', onclick: function () { N.src = 'app'; render(); } }, "App's wording")) : null,
-    useC ? el('p', { class: 'hint', id: 'claudenote', text: 'From Claude, ' + String(CD.made_at).slice(0, 16) + (CD.status === 'used' || (T.S.draftsDone || {})[CD.draft_id] === 'used' ? ' · already sent' + (CD.used_at ? ' on ' + String(CD.used_at).slice(0, 10) : '') : '') + '. It stays here until Claude writes a newer one.' }) : langChips(),
+    useC ? el('p', { class: 'hint', id: 'claudenote', text: 'From Claude, ' + String(CD.made_at).slice(0, 16) + (draftState(CD) === 'used' ? ' · already sent' + (CD.used_at ? ' on ' + String(CD.used_at).slice(0, 10) : '') : '') + '. It stays here until Claude writes a newer one.' }) : langChips(),
+    useC ? (draftState(CD) === 'used'
+      ? btn('small', 'doc', 'Archive this sent draft', function () { draftDone(CD.draft_id, 'archived'); }, 'draftarchive')
+      : btn('small', 'trash', 'Delete this unsent draft', function () { if (confirm('Delete this unsent draft?')) draftDone(CD.draft_id, 'dismissed'); }, 'draftdelete')) : null,
     msgBox(text, 'nudgetext'),
     el('a', { class: 'btn primary wide wa', id: 'nudgewa', href: waLink(text), target: waTarget(), rel: 'noopener', onclick: sent }, svg('wa'),
       el('span', { text: ph ? 'Send in his WhatsApp chat' : 'Open WhatsApp' })),
