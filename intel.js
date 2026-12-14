@@ -78,9 +78,19 @@ function askClaude() {
   (navigator.clipboard ? navigator.clipboard.writeText(b) : Promise.reject()).then(function () { toast('Brief copied. Paste it in Claude if it is not filled in.'); }, function () { });
   window.open('https://claude.ai/new?q=' + encodeURIComponent(b), '_blank', 'noopener');
 }
+// Drafts not yet sent (the Sheet says new, and not sent or dismissed on this phone).
+function readyDrafts(v) { return (v.D.drafts || []).filter(function (d) { return d.status !== 'used' && !(T.S.draftsDone || {})[d.draft_id]; }); }
+// The step a draft was written for (1 to 6), or 0.
+function draftStep(d) { var m = /^\s*Approach\s*([1-6])/i.exec(d.approach || ''); return m ? +m[1] : 0; }
+// Claude's latest draft for this step (sent or not), so it stays on screen after it is sent and after a restart, until a newer one arrives.
+function claudeFor(v, stage) {
+  var done = T.S.draftsDone || {};
+  return (v.D.drafts || []).filter(function (d) { return done[d.draft_id] !== 'dismissed' && (draftStep(d) === stage || !draftStep(d)); })
+    .sort(function (a, b) { return String(a.made_at) < String(b.made_at) ? 1 : -1; })[0] || null;
+}
 function draftCard(v) {
   var stepOf = function (d) { var m = /^\s*Approach\s*([1-6])/i.exec(d.approach || ''); return m ? +m[1] : 9; };
-  var list = (v.D.drafts || []).filter(function (d) { return !(T.S.draftsDone || {})[d.draft_id]; })
+  var list = readyDrafts(v)
     .sort(function (a, b) { return stepOf(a) - stepOf(b); });
   return el('div', { id: 'claudedrafts' },
     list.slice(0, 2).map(function (d) {

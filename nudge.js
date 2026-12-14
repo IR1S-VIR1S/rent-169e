@@ -123,15 +123,20 @@ function openFacts() {
 }
 SCREENS.nudge = function () {
   var v = view(), K = nudgeCues(v), F = factsOf(v, msgLang()), N = T.nudge || (T.nudge = { stage: 0 }), ph = waPhone_(v.D.tenancy.phone);
-  var stage = N.stage || K.next, info = NUDGES[stage - 1], text = draftNudge(v, stage, K, F);
+  var stage = N.stage || K.next, info = NUDGES[stage - 1], appText = draftNudge(v, stage, K, F);
+  // Claude's latest draft for this step is the message shown, until a newer one arrives; the app's own wording is one tap away
+  var CD = claudeFor(v, stage), useC = !!CD && N.src !== 'app', text = useC ? String(CD.text) : appText;
   var facts = [K.overdue ? daysText_(K.R.days) + ' overdue' : 'Nothing overdue today',
     K.C.unanswered ? plural_(K.C.unanswered, 'call') + ' not answered since ' + fmtDate_(K.from) : '',
     K.promise ? 'promised ' + fmtDate_(K.promise.by) + ', missed' : K.promiseOpen ? 'promise open until ' + fmtDate_(K.promiseOpen.by) : '',
     K.lastStage ? 'last sent: approach ' + K.lastStage + ' on ' + fmtDate_(K.lastDate) : 'no follow-up sent yet',
     (function () { var lp = lastPayDate(v.D), E = excuses(v, lp && lp < v.today ? lp : K.from); return E.length ? plural_(E.length, 'reason') + ' given: ' + E.slice(0, 3).map(function (e) { return e.label; }).join(', ') : ''; })()].filter(Boolean).join(' · ');
   var own = Object.keys(factsOf()).length;
-  function sent() { askSent('Follow-up message, approach ' + stage, 'text', false, 'Approach ' + stage + ' (' + info.name + ') sent on WhatsApp.'); }
-  var drafts = (v.D.drafts || []).filter(function (d) { return !(T.S.draftsDone || {})[d.draft_id]; }).length;
+  function sent() {
+    askSent('Follow-up message, approach ' + stage, 'text', false, 'Approach ' + stage + ' (' + info.name + ') sent on WhatsApp' + (useC ? ' (Claude draft).' : '.'));
+    if (useC && CD.status !== 'used') { T.S.pendingSent.draft = CD.draft_id; saveState(); }
+  }
+  var drafts = readyDrafts(v).length;
   return el('div', null, backBar('Follow-up message'),
     drafts ? el('h2', { text: 'Ready from Claude' }) : null,
     drafts ? draftCard(v) : null,
@@ -143,7 +148,10 @@ SCREENS.nudge = function () {
         x.n + '. ' + x.name + (x.n === K.next ? ' (suggested)' : ''));
     })),
     el('p', { class: 'hint', id: 'nudgeaim', text: info.aim + '. Each approach is a different angle, not a louder version of the last.' }),
-    langChips(),
+    CD ? el('div', { class: 'chips', id: 'chips-src' },
+      el('button', { type: 'button', 'data-v': 'claude', class: useC ? 'on' : '', onclick: function () { N.src = 'claude'; render(); } }, "Claude's draft"),
+      el('button', { type: 'button', 'data-v': 'app', class: useC ? '' : 'on', onclick: function () { N.src = 'app'; render(); } }, "App's wording")) : null,
+    useC ? el('p', { class: 'hint', id: 'claudenote', text: 'From Claude, ' + String(CD.made_at).slice(0, 16) + (CD.status === 'used' || (T.S.draftsDone || {})[CD.draft_id] === 'used' ? ' · already sent' + (CD.used_at ? ' on ' + String(CD.used_at).slice(0, 10) : '') : '') + '. It stays here until Claude writes a newer one.' }) : langChips(),
     msgBox(text, 'nudgetext'),
     el('a', { class: 'btn primary wide wa', id: 'nudgewa', href: waLink(text), target: waTarget(), rel: 'noopener', onclick: sent }, svg('wa'),
       el('span', { text: ph ? 'Send in his WhatsApp chat' : 'Open WhatsApp' })),
